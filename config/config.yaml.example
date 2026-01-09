@@ -1,0 +1,208 @@
+# Job Radar Configuration
+# Copy this file to config.yaml and customize for your setup
+
+app:
+  name: "Job Radar"
+  timezone: "America/Chicago"
+  reports_dir: "reports"
+  data_dir: "data"
+  sqlite_path: "data/job_radar.sqlite"
+  log_path: "logs/job_radar.log"
+
+email:
+  provider: "smtp"
+  smtp:
+    host: "smtp.gmail.com"
+    port: 587
+    starttls: true
+    # Use environment variables (never commit secrets)
+    username_env: "JOBRADAR_EMAIL_USER"
+    app_password_env: "JOBRADAR_EMAIL_APP_PASSWORD"
+    from_name: "Job Radar"
+    from_email_env: "JOBRADAR_EMAIL_USER"
+    to_emails:
+      - "YOUR_EMAIL_HERE"
+  subjects:
+    digest: "Job Radar — {digest_name} — {date} — Top {top_n}"
+    alert:  "NEW JOB: {title} @ {company} — {score}/100"
+
+schedule:
+  polling:
+    default_minutes: 15
+  digests:
+    - name: "morning"
+      time_local: "08:00"
+    - name: "night"
+      time_local: "20:30"
+  reconciliation:
+    time_local: "01:30"
+
+output:
+  email_body:
+    include_next_section: true
+  attachments:
+    include_csv: true
+    include_html: true
+  save_reports:
+    enabled: true
+    make_latest_copy: true   # write reports/latest/* for quick access
+  email_limits:
+    top_n: 5
+    next_n: 20
+    include_full_list_in_body: false
+
+ranking:
+  immediate_alerts:
+    enabled: true
+    min_score: 88
+    watchlist_override: true
+  recency:
+    half_life_hours: 36
+    max_age_days: 21
+  weights:
+    seniority_match: 24
+    role_match: 26
+    location_match: 18
+    remote_match: 12
+    recency: 12
+    company_priority: 8
+  seniority:
+    include_tokens: ["intern", "internship", "co-op", "coop", "new grad", "university", "early career", "entry level"]
+    exclude_title_tokens: ["senior", "staff", "principal", "director", "manager", "lead", "sr.", "architect"]
+  role_keywords:
+    # Used for title + description scoring (case-insensitive, tokenized)
+    strong:
+      - "software engineer"
+      - "software developer"
+      - "backend"
+      - "platform"
+      - "infrastructure"
+      - "site reliability"
+      - "sre"
+      - "systems"
+    medium:
+      - "data engineer"
+      - "ml engineer"
+      - "machine learning"
+      - "devops"
+      - "cloud"
+    weak:
+      - "full stack"
+      - "frontend"
+      - "mobile"
+  location_preferences:
+    remote:
+      enabled: true
+      weight: 1.0
+      tokens: ["remote", "work from home", "distributed", "anywhere"]
+    preferred:
+      - name: "Kansas City Metro + Lawrence"
+        weight: 1.0
+        tokens:
+          - "Kansas City"
+          - "KC"
+          - "Overland Park"
+          - "Olathe"
+          - "Lenexa"
+          - "Leawood"
+          - "Shawnee"
+          - "Mission"
+          - "Prairie Village"
+          - "Lawrence"
+          - "Topeka"
+      - name: "Chicago"
+        weight: 0.6
+        tokens: ["Chicago", "IL"]
+  skills_keywords:
+    boost_each: 1.5
+    tokens:
+      - "python"
+      - "linux"
+      - "sql"
+      - "apis"
+      - "docker"
+      - "kubernetes"
+      - "aws"
+      - "gcp"
+      - "observability"
+      - "distributed systems"
+      - "microservices"
+  hard_excludes:
+    anywhere_tokens:
+      - "commission only"
+      - "door-to-door"
+      - "unpaid internship"
+      - "1099"
+      - "phd required"
+      - "10+ years"
+
+companies:
+  watchlist:
+    boost: 12
+    names:
+      - "WellSky"
+      - "Garmin"
+      - "H&R Block"
+      - "Oracle Health"
+      - "T-Mobile"
+  blocklist:
+    names: []
+    keywords: []
+
+sources:
+  # Greenhouse Job Board API (public GET endpoints, board_token in URL path)
+  - type: "greenhouse"
+    enabled: true
+    poll_minutes: 15
+    boards:
+      - name: "Example Greenhouse Board"
+        board_token: "YOUR_GREENHOUSE_BOARD_TOKEN"
+        list_jobs_url: "https://boards-api.greenhouse.io/v1/boards/YOUR_GREENHOUSE_BOARD_TOKEN/jobs"
+
+  # Lever Postings API is publicly accessible for published job postings
+  - type: "lever"
+    enabled: true
+    poll_minutes: 15
+    companies:
+      - name: "Example Lever Company"
+        lever_company_slug: "YOUR_LEVER_SLUG"
+        postings_url: "https://api.lever.co/v0/postings/YOUR_LEVER_SLUG?mode=json"
+
+  # SmartRecruiters Posting API: /postings + /postings/{postingId}
+  - type: "smartrecruiters"
+    enabled: true
+    poll_minutes: 20
+    companies:
+      - name: "Example SmartRecruiters Company"
+        company_identifier: "YOUR_COMPANY_IDENTIFIER"
+        api_key_env: "JOBRADAR_SMARTRECRUITERS_API_KEY"
+
+  # Generic HTML career pages (best-effort fallback)
+  - type: "company_page"
+    enabled: false
+    poll_minutes: 30
+    pages:
+      - company: "ExampleCo"
+        url: "https://example.com/careers"
+        selectors:
+          job_link_css: "a.job-link"
+          title_css: ".job-title"
+          location_css: ".job-location"
+
+reliability:
+  http:
+    timeout_seconds: 15
+    retries: 3
+    backoff_seconds: 2
+    user_agent: "JobRadar/1.0 (personal use)"
+  health_alerts:
+    enabled: true
+    warn_after_consecutive_failures: 2
+    alert_after_consecutive_failures: 4
+    zero_results_is_suspicious: true
+  dedup:
+    strategy: "id_then_fingerprint"
+    fingerprint_fields: ["company", "title", "location_norm"]
+  retention:
+    keep_jobs_days: 60
+    keep_logs_days: 30
